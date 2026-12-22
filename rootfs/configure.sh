@@ -186,18 +186,20 @@ fi
 if [ -d "$A12Z_INPUTS/iosfw" ]; then
 	# the renaming of the author's /root/fwinst.sh
 	S=$A12Z_INPUTS/iosfw; D=/lib/firmware/brcm; mkdir -p $D
-	W=$S/wifi-4378b1; P=brcmfmac4378b1-pcie.apple,mulana
-	cp "$W/mulana.trx"  "$D/$P.bin"
-	cp "$W/mulana.clmb" "$D/$P.clm_blob"
-	cp "$W/mulana.txcb" "$D/$P.txcap_blob"
-	for f in "$W"/P-mulana_M-*_V-?__m-*.txt; do
+	# module name from the ADT (/arm-io/wlan module-instance): mulana on iPad8,9, mulanb on iPad8,10
+	L=${A12Z_WLAN_MODULE:-mulana}; C=M${L#m}; C=${C%?}$(printf %s "${L#mulan}" | tr ab AB)
+	W=$S/wifi-4378b1; P=brcmfmac4378b1-pcie.apple,$L
+	cp "$W/$L.trx"  "$D/$P.bin"
+	cp "$W/$L.clmb" "$D/$P.clm_blob"
+	cp "$W/$L.txcb" "$D/$P.txcap_blob"
+	for f in "$W"/P-"$L"_M-*_V-?__m-*.txt; do
 		b=$(basename "$f" .txt); m=${b#*_M-}; m=${m%%_*}; v=${b#*_V-}; v=${v%%_*}; ver=${b##*__m-}
 		cp "$f" "$D/$P-$m-$v-$ver.txt"
 	done
-	for x in MulanA_OS_MUR:m MulanA_OS_USI:u; do
+	for x in ${C}_OS_MUR:m ${C}_OS_USI:u; do
 		k=${x%:*}; l=${x#*:}
-		cp "$S"/bt/BCM4378B1_*_PCIE_"${k}"_*.bin "$D/brcmbt4378b1-apple,mulana-$l.bin"
-		cp "$S"/bt/BCM4378B1_Finalv1_"${k}"_*.ptb "$D/brcmbt4378b1-apple,mulana-$l.ptb"
+		cp "$S"/bt/BCM4378B1_*_PCIE_"${k}"_*.bin "$D/brcmbt4378b1-apple,$L-$l.bin"
+		cp "$S"/bt/BCM4378B1_Finalv1_"${k}"_*.ptb "$D/brcmbt4378b1-apple,$L-$l.ptb"
 	done
 	ls -la $D
 else

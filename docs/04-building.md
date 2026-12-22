@@ -301,6 +301,15 @@ gyroscope and light sensors, but no compass and no barometer), build the device 
 
     DTS_DEFS=-DA12Z_NO_AOP scripts/build/pack.sh
 
+**Wi-Fi + Cellular model (iPad8,10, board J418).** It has the Wi-Fi/Bluetooth module `mulanb` instead of
+`mulana`; build the device tree with
+
+    DTS_DEFS=-DA12Z_J418 scripts/build/pack.sh
+
+and the root file system with `A12Z_WLAN_MODULE=mulanb` ([06-rootfs.md](06-rootfs.md)). Everything else
+is the same, including Apple's J417 DeviceTree from `fetch-firmware.sh`. The modem is left alone.
+Run on one A2068.
+
 Other switches of the device tree, all on by default: `-DA12Z_NO_HALL` (cover hall sensor as a lid
 switch), `-DA12Z_NO_SMART_CONNECTOR` (Smart Connector keyboards) and `-DA12Z_NO_SMC_POWEROFF` (power-off
 through the SMC); see [07-booting.md](07-booting.md).

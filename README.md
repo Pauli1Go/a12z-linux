@@ -4,6 +4,9 @@ Debian 13 with GNOME or KDE Plasma on an iPad Pro 11-inch, 2nd generation (2020,
 `iPad8,9`). iPadOS stays installed; Linux lives in a file on the same storage and is started
 tethered: every boot goes through DFU and a boot ROM exploit run from an RP2350 board.
 
+The Wi-Fi + Cellular model (`iPad8,10`, board J418) runs too, without its modem; see
+[docs/04-building.md](docs/04-building.md).
+
 ## What works
 
 | Area | State |

@@ -49,6 +49,7 @@ package with its version), `SHA256SUMS`.
 | `A12Z_TZ` | `Etc/UTC` | the author uses `Europe/Vienna` |
 | `A12Z_LOCALES` | `en_US.UTF-8` | first one becomes `LANG` |
 | `A12Z_XKBLAYOUT` | `us` | the author uses `at` (console layout; the author's GNOME input source was also `at`) |
+| `A12Z_WLAN_MODULE` | `mulana` | `mulanb` on the Wi-Fi + Cellular model (iPad8,10); then the input files are named `mulanb*` and `*_MulanB_*` |
 | `SIZE` | `9G` | ext4 size while building |
 | `SHRINK_TO` | `4G` | shrunk size that is copied to the iPad; empty disables. The image of the from-scratch run used 2.9 GB; raise this if `resize2fs` refuses |
 | `CONFIGURE` | `1` | `0` skips `configure.sh` (gives the plain root the author started from) |
