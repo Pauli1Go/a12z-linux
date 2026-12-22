@@ -71,6 +71,7 @@ inst 644 etc/udev/rules.d/61-a12z-accel.rules
 inst 644 etc/udev/rules.d/62-a12z-als.rules
 inst 644 etc/udev/rules.d/63-a12z-boost.rules
 inst 644 etc/pipewire/pipewire.conf.d/60-j417-speakers.conf
+inst 644 etc/pipewire/pipewire.conf.d/61-j417-mic.conf
 inst 644 etc/wireplumber/wireplumber.conf.d/51-j417.conf
 inst 644 etc/wireplumber/wireplumber.conf.d/52-j417-speakers-volume.conf
 inst 644 usr/local/share/wireplumber/scripts/j417-speakers-volume.lua
