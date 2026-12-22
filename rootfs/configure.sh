@@ -87,6 +87,7 @@ inst 755 usr/local/bin/a12z-input-boost.py
 inst 755 usr/local/bin/a12z-powerkey.py
 inst 755 usr/local/bin/a12z-tabletmode.py
 inst 755 usr/local/sbin/a12z-boot-lba
+inst 755 usr/local/sbin/a12z-boot-map
 inst 755 usr/local/sbin/a12z-boot-setup
 inst 755 usr/local/sbin/a12z-kernel-install
 inst 755 usr/local/sbin/a12z-udc-guard

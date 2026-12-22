@@ -19,10 +19,10 @@ else
 	mkfs.vfat -F 16 -n A12ZBOOT $IMG >/dev/null
 	sync
 fi
-LBA=$(a12z-boot-lba $IMG)
-echo "$LBA" > /etc/a12z-boot.lba
+# the file may lie in several pieces: the map lists them for m1n1
+LBA=$(a12z-boot-map)
 grep -q "^$IMG " /etc/fstab || echo "$IMG /boot vfat loop,noatime,flush,umask=022,nofail 0 2" >> /etc/fstab
 mkdir -p /boot
 mountpoint -q /boot || mount /boot
-echo "boot volume ready: $IMG, mounted at /boot, block $LBA (also in /etc/a12z-boot.lba)"
-echo "give this block to pack.sh (A12Z_BOOT_LBA) when building the stick's first-stage kernelcache"
+echo "boot volume ready: $IMG, mounted at /boot, map at block $LBA (also in /etc/a12z-boot.lba)"
+echo "give this block to pack.sh (A12Z_BOOT_MAP) when building the stick's first-stage kernelcache"

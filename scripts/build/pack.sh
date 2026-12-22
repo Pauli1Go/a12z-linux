@@ -29,7 +29,9 @@
 #                   $FW_DIR/out/iBSS.patched.raw (fetch-firmware.sh) exists
 #   DT_IM4P         DeviceTree.j417ap.im4p (24B156 or 22G100, both boot); needed
 #                   only until out/boot/common/devicetree.img4 exists
-#   A12Z_BOOT_LBA   4 KiB block of the boot volume on the iPad's NVMe, as printed by
+#   A12Z_BOOT_MAP   4 KiB block of the boot volume's map on the iPad's NVMe, as
+#                   printed by a12z-boot-setup there; device-bound
+#   A12Z_BOOT_LBA   older form without a map: 4 KiB block of the boot volume on the iPad's NVMe, as printed by
 #                   a12z-boot-setup there (/etc/a12z-boot.lba); device-bound
 #   BOOTARGS        replaces the default kernel command line below
 #   SPEAKERS=1      append snd_soc_j417.unsafe_speakers=1 (default: off, see
@@ -126,9 +128,10 @@ done
   cat "$DTB" "$OUT_DIR/kernel/Image.gz" "$INITRAMFS"; } > "$S/stage2.bin"
 # stage 1 for the stick or for the computer, if the block of the boot volume is known
 rm -f "$S/kernelcache-stage1.img4"
-if [ -n "${A12Z_BOOT_LBA:-}" ]; then
-	case $A12Z_BOOT_LBA in *[!0-9]*) die "A12Z_BOOT_LBA must be a block number" ;; esac
-	{ cat "$OUT_DIR/m1n1/m1n1-idevice.macho"; echo "chainload=a12z:$A12Z_BOOT_LBA;*"; } > "$W/m1n1-stage1.macho"
+if [ -n "${A12Z_BOOT_MAP:-}${A12Z_BOOT_LBA:-}" ]; then
+	case ${A12Z_BOOT_MAP:-}${A12Z_BOOT_LBA:-} in *[!0-9]*) die "A12Z_BOOT_MAP must be a block number" ;; esac
+	[ -z "${A12Z_BOOT_MAP:-}" ] && VOLUME=a12z:$A12Z_BOOT_LBA || VOLUME=a12zmap:$A12Z_BOOT_MAP
+	{ cat "$OUT_DIR/m1n1/m1n1-idevice.macho"; echo "chainload=$VOLUME;*"; } > "$W/m1n1-stage1.macho"
 	stage1() {
 		"$PYTHON" "$(dirname "$0")/lzss-literal.py" "$W/m1n1-stage1.macho" "$OUT_DIR/m1n1/monitor-stub.macho" "$W/stage1.complzss"
 		rm -f "$S/kernelcache-stage1.img4"
