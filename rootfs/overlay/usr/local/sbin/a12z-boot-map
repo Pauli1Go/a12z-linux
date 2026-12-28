@@ -1,0 +1,119 @@
+#!/usr/bin/python3
+"""Write the block map of the boot volume, so that m1n1 can read it although
+the file lies in several pieces on the NVMe.
+
+  a12z-boot-map          write /a12z-boot.map, print the block to give to m1n1
+  a12z-boot-map --check  fail if /a12z-boot.img moved since the map was written
+
+m1n1 is started with chainload=a12zmap:<block>;* and reads the map from that
+block (format: rust/src/storage.rs in m1n1). The map file is one block long
+and is only ever written in place, so the block stays the same when the boot
+volume is recreated: a new map is enough, the stick needs no new image.
+"""
+import os, re, struct, subprocess, sys, zlib
+
+IMG, MAP, LBA, DM = "/a12z-boot.img", "/a12z-boot.map", "/etc/a12z-boot.lba", "a12z-root"
+BLOCK, SECTORS, MAX = 4096, 8, (4096 - 16) // 12
+
+
+def file_pieces(text):
+    """filefrag -b4096 -v: [(logical, physical, blocks)]"""
+    out = []
+    for m in re.finditer(r"^\s*\d+:\s*(\d+)\.\.\s*(\d+):\s*(\d+)\.\.\s*(\d+):\s*(\d+):(.*)$", text, re.M):
+        a, b, p, q, n = map(int, m.groups()[:5])
+        flags = m.group(6)
+        if b - a + 1 != n or q - p + 1 != n:
+            raise ValueError("cannot read filefrag's output")
+        if re.search(r"unwritten|inline|delalloc|encoded|unknown", flags):
+            raise ValueError("the file has blocks that are not written yet")
+        out.append((a, p, n))
+    pos = 0
+    for a, _, n in out:
+        if a != pos:
+            raise ValueError("the file has a hole at block %d" % pos)
+        pos += n
+    if not out:
+        raise ValueError("the file has no blocks")
+    return out
+
+
+def dm_pieces(text):
+    """dmsetup table: [(start, sectors, sector on the NVMe)]"""
+    out = []
+    for l in text.splitlines():
+        f = l.split()
+        if len(f) != 5 or f[2] != "linear":
+            raise ValueError("unexpected device mapper line: " + l)
+        out.append((int(f[0]), int(f[1]), int(f[4])))
+    return sorted(out)
+
+
+def physical(files, dm):
+    """The file's blocks on the NVMe: [(first block, blocks)], neighbours joined"""
+    out = []
+    for _, p, n in files:
+        s, end = p * SECTORS, (p + n) * SECTORS
+        while s < end:
+            t = next((t for t in dm if t[0] <= s < t[0] + t[1]), None)
+            if t is None:
+                raise ValueError("sector %d is not mapped" % s)
+            k = min(end, t[0] + t[1]) - s
+            q = t[2] + s - t[0]
+            if q % SECTORS or k % SECTORS:
+                raise ValueError("a piece is not 4 KiB aligned")
+            q, c = q // SECTORS, k // SECTORS
+            if out and out[-1][0] + out[-1][1] == q:
+                out[-1][1] += c
+            else:
+                out.append([q, c])
+            s += k
+    return [tuple(x) for x in out]
+
+
+def encode(pieces):
+    if not 0 < len(pieces) <= MAX:
+        raise ValueError("%d pieces, the map holds 1 to %d" % (len(pieces), MAX))
+    e = b"".join(struct.pack("<QI", *p) for p in pieces)
+    return (b"A12ZMAP1" + struct.pack("<II", len(pieces), zlib.crc32(e)) + e).ljust(BLOCK, b"\0")
+
+
+def run(*cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def locate(path, dm):
+    return physical(file_pieces(run("filefrag", "-b4096", "-v", path)), dm)
+
+
+def main():
+    if os.geteuid():
+        sys.exit("run as root")
+    dm = dm_pieces(run("dmsetup", "table", DM))
+    os.sync()
+    want = encode(locate(IMG, dm))
+    if "--check" in sys.argv:
+        with open(MAP, "rb") as f, open(LBA) as l:
+            here = locate(MAP, dm)
+            if f.read() != want or [int(l.read()), 1] != list(here[0]):
+                sys.exit("/a12z-boot.img or its map moved: run a12z-boot-map")
+        return
+    with open(MAP, "r+b" if os.path.exists(MAP) else "w+b") as f:
+        f.write(want)
+        f.flush()
+        os.fsync(f.fileno())
+    here = locate(MAP, dm)
+    if len(here) != 1 or here[0][1] != 1:
+        sys.exit(MAP + " is not one block")
+    old = open(LBA).read().strip() if os.path.exists(LBA) else ""
+    with open(LBA, "w") as f:
+        f.write("%d\n" % here[0][0])
+    if old and old != str(here[0][0]):
+        print("the map is at a new block: rebuild the stick's first stage", file=sys.stderr)
+    print(here[0][0])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, subprocess.CalledProcessError) as e:
+        sys.exit("a12z-boot-map: %s" % e)

@@ -1,0 +1,184 @@
+diff -ru a/rust/src/chainload.rs b/rust/src/chainload.rs
+--- a/rust/src/chainload.rs	2026-12-22 08:45:04.072389828 -0800
++++ b/rust/src/chainload.rs	2026-12-22 08:45:04.098197723 -0800
+@@ -76,6 +76,18 @@
+     }
+ }
+ 
++/// Leaves the storage at its start again.
++fn check_label(storage: &mut storage::MainStorage) -> Result<(), Error> {
++    let mut bs = [0u8; 64];
++    storage.read_exact(&mut bs).or(Err(Error::Unknown))?;
++    if &bs[43..51] != b"A12ZBOOT" {
++        println!("The volume is not labelled A12ZBOOT");
++        return Err(Error::PartitionNotFound);
++    }
++    storage.seek(SeekFrom::Start(0)).or(Err(Error::Unknown))?;
++    Ok(())
++}
++
+ fn load_image(spec: &str, show_menu: bool) -> Result<Vec<u8>, Error> {
+     println!("Chainloading {}", spec);
+ 
+@@ -89,16 +101,24 @@
+     // lives in a preallocated file of another filesystem. Storage is read
+     // only here, so a stale block number can do no harm, but it must not boot
+     // whatever happens to be there: the volume label has to match.
+-    let offset = if let Some(lba) = first.strip_prefix("a12z:") {
++    // "a12zmap:<lba>" is the same for a volume in several pieces: <lba> is the
++    // block that lists them (storage::read_map).
++    let storage = if let Some(lba) = first.strip_prefix("a12zmap:") {
+         let lba: u64 = lba.parse().or(Err(Error::BadArgs))?;
++        let map = storage::read_map(lba).or_else(|_| {
++            println!("No valid block map at block {}", lba);
++            Err(Error::PartitionNotFound)
++        })?;
++        println!("Volume in {} pieces", map.len());
++        let mut storage = storage::MainStorage::mapped(map);
++        check_label(&mut storage)?;
++        storage
++    } else if let Some(lba) = first.strip_prefix("a12z:") {
++        let lba: u64 = lba.parse().or(Err(Error::BadArgs))?;
++        println!("Volume offset: {}", lba);
+         let mut storage = storage::MainStorage::new(lba);
+-        let mut bs = [0u8; 64];
+-        storage.read_exact(&mut bs).or(Err(Error::Unknown))?;
+-        if &bs[43..51] != b"A12ZBOOT" {
+-            println!("Volume at block {} is not labelled A12ZBOOT", lba);
+-            return Err(Error::PartitionNotFound);
+-        }
+-        lba
++        check_label(&mut storage)?;
++        storage
+     } else {
+         let uuid = Uuid::parse_str(first).or(Err(Error::BadArgs))?;
+         let part = {
+@@ -108,12 +128,10 @@
+             println!("Searching for partition UUID: {}", uuid);
+             pt.find_by_partuuid(uuid)?.ok_or(Error::PartitionNotFound)?
+         };
+-        part.get_starting_lba()
++        println!("Volume offset: {}", part.get_starting_lba());
++        storage::MainStorage::new(part.get_starting_lba())
+     };
+ 
+-    println!("Volume offset: {}", offset);
+-
+-    let storage = storage::MainStorage::new(offset);
+     let opts = FsOptions::new().update_accessed_date(false);
+ 
+     let fs = FileSystem::new(storage, opts)?;
+diff -ru a/rust/src/storage.rs b/rust/src/storage.rs
+--- a/rust/src/storage.rs	2026-12-22 08:45:04.068125191 -0800
++++ b/rust/src/storage.rs	2026-12-22 08:45:04.097918285 -0800
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: MIT
+ use crate::println;
+ use alloc::boxed::Box;
++use alloc::vec::Vec;
+ use core::cmp::min;
+ use core::ffi::c_void;
+ use fatfs::SeekFrom;
+@@ -22,8 +23,49 @@
+     p
+ }
+ 
++/// Reads the block map at `lba`: the pieces, in order, of a volume that lies
++/// scattered on the storage. One 4K block, little endian:
++///   0  "A12ZMAP1"
++///   8  u32 number of pieces
++///  12  u32 CRC-32 of the entries
++///  16  entries: u64 first block, u32 number of blocks
++pub fn read_map(lba: u64) -> Result<Vec<(u64, u32)>, Error> {
++    let mut buf = alloc_sector_buf();
++    if !unsafe { main_storage_read(lba, buf.0.as_mut_ptr() as *mut c_void) } {
++        return Err(());
++    }
++    let b = &buf.0;
++    let u32_at = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
++    let count = u32_at(8) as usize;
++    if &b[..8] != b"A12ZMAP1" || count == 0 || count > (SECTOR_SIZE - 16) / 12 {
++        return Err(());
++    }
++    if crc32(&b[16..16 + count * 12]) != u32_at(12) {
++        return Err(());
++    }
++    let mut map = Vec::with_capacity(count);
++    for i in 0..count {
++        let o = 16 + i * 12;
++        let start = u32_at(o) as u64 | (u32_at(o + 4) as u64) << 32;
++        map.push((start, u32_at(o + 8)));
++    }
++    Ok(map)
++}
++
++fn crc32(data: &[u8]) -> u32 {
++    let mut crc = !0u32;
++    for b in data {
++        crc ^= *b as u32;
++        for _ in 0..8 {
++            crc = (crc >> 1) ^ (0xedb88320 & (crc & 1).wrapping_neg());
++        }
++    }
++    !crc
++}
++
+ pub struct MainStorage {
+     offset: u64,
++    map: Vec<(u64, u32)>,
+     lba: Option<u64>,
+     buf: Box<SectorBuffer>,
+     pos: u64,
+@@ -33,11 +75,35 @@
+     pub fn new(offset: u64) -> MainStorage {
+         MainStorage {
+             offset: offset,
++            map: Vec::new(),
+             lba: None,
+             buf: alloc_sector_buf(),
+             pos: 0,
+         }
+     }
++
++    /// A volume whose blocks are where `map` says (see [read_map]).
++    pub fn mapped(map: Vec<(u64, u32)>) -> MainStorage {
++        MainStorage {
++            map,
++            ..MainStorage::new(0)
++        }
++    }
++
++    fn translate(&self, lba: u64) -> Result<u64, Error> {
++        if self.map.is_empty() {
++            return Ok(lba + self.offset);
++        }
++        let mut left = lba;
++        for &(start, len) in &self.map {
++            if left < len as u64 {
++                return start.checked_add(left).ok_or(());
++            }
++            left -= len as u64;
++        }
++        println!("block {} is beyond the end of the map", lba);
++        Err(())
++    }
+ }
+ 
+ impl fatfs::IoBase for MainStorage {
+@@ -53,12 +119,14 @@
+             let off = self.pos as usize % SECTOR_SIZE;
+ 
+             if Some(lba) != self.lba {
+-                self.lba = Some(lba);
+-                let lba = lba + self.offset;
++                self.lba = None;
++                let block = lba;
++                let lba = self.translate(block)?;
+                 if !unsafe { main_storage_read(lba, self.buf.0.as_mut_ptr() as *mut c_void) } {
+                     println!("main_storage_read({}) failed", lba);
+                     return Err(());
+                 }
++                self.lba = Some(block);
+             }
+             let copy_len = min(SECTOR_SIZE - off, buf.len());
+             buf[..copy_len].copy_from_slice(&self.buf.0[off..off + copy_len]);

@@ -28,14 +28,20 @@ carry a kernel with the firmware loaders (patches `linux-0158`/`0159`, from 2026
 older stage 2 a stick without these images boots without GPU and sound. Install the new stage 2
 first (8.2), then flash the stick.
 
+> The block map (patch `m1n1-0104`, `a12z-boot-map`) is newer than those boots. On 2026-12-22 the
+> plain variant booted an iPad8,10 from a boot volume in 32 pieces: DFU by buttons, the board on a
+> charger, no computer. One boot so far. m1n1's own loader code, built for the host, reads a file
+> scattered over 331 pieces and refuses damaged maps (`tests/test_boot_map.py`).
+
 ## 8.1 The boot volume
 
 The iPad's NVMe has a single APFS container and no room for a partition, and the container cannot
 be resized ([05-storage.md](05-storage.md)). So the boot volume is a 64 MiB **file in the Linux
 root file system**, `/a12z-boot.img`, holding a FAT16 volume labelled `A12ZBOOT`. Linux mounts it
-at `/boot` through a loop device. m1n1 does not know ext4 or APFS: it is told the 4 KiB block on
-`nvme0n1` where that file starts and reads the FAT volume from the raw blocks. For that the file
-must be one contiguous run on the NVMe, which the setup script checks.
+at `/boot` through a loop device. m1n1 does not know ext4 or APFS, and on a
+full iPad there may be no contiguous 64 MiB left. So a second file of one block, `/a12z-boot.map`,
+lists the pieces of `/a12z-boot.img` as blocks of `nvme0n1`. m1n1 is told that one block number, reads
+the list (with a checksum) and sees the FAT volume through it.
 
 Nothing here writes to APFS. m1n1's storage access is read only, and it refuses a volume whose
 label is not `A12ZBOOT`.
@@ -47,14 +53,15 @@ older installation copy them from `rootfs/overlay/usr/local/sbin/` and `apt inst
 a12z-boot-setup
 ```
 
-It creates the file, formats it, adds the `/boot` line to `/etc/fstab`, mounts it and prints the
-block number, which it also stores in `/etc/a12z-boot.lba`. You need that number in 8.2.
+It creates the file, formats it, writes the map, adds the `/boot` line to `/etc/fstab`, mounts it and
+prints the map's block number, which it also stores in `/etc/a12z-boot.lba`. You need that number in 8.2.
 
 Rules:
 
-- Do not delete, move or recreate `/a12z-boot.img`. If its place on the NVMe changes, the first
-  stage no longer finds it (it then shows a message and restarts into iPadOS), and you have to
-  rebuild the first stage with the new number. `a12z-kernel-install` checks this on every call.
+- Do not delete or move `/a12z-boot.map`: its block number is built into the stick's first stage.
+  With a wrong number m1n1 finds no valid map, shows a message and restarts into iPadOS.
+- If you recreate `/a12z-boot.img`, run `a12z-boot-map`. It rewrites the map in place, and the stick
+  keeps working. `a12z-kernel-install` checks the map on every call.
 - The block number depends on your device and installation.
 
 ## 8.2 Build the two stages
@@ -62,7 +69,7 @@ Rules:
 On the build machine, with the block number from 8.1:
 
 ```sh
-A12Z_BOOT_LBA=<block> scripts/build/pack.sh
+A12Z_BOOT_MAP=<block> scripts/build/pack.sh
 ```
 
 Besides the usual boot set ([04-building.md](04-building.md#49-boot-set-packsh)) this writes
@@ -70,7 +77,7 @@ Besides the usual boot set ([04-building.md](04-building.md#49-boot-set-packsh))
 | File | Content | Goes to |
 |---|---|---|
 | `stage2.bin` | raw m1n1 + bootargs + DTB + `Image.gz` + initramfs (about 14 MB) | the iPad's `/boot` |
-| `kernelcache-stage1.img4` | m1n1 with `chainload=a12z:<block>;*` (about 1.2 MB, 266 KB as xz) | the board's flash, or sent by the computer |
+| `kernelcache-stage1.img4` | m1n1 with `chainload=a12zmap:<block>;*` (about 1.2 MB, 266 KB as xz) | the board's flash, or sent by the computer |
 
 Install stage 2 on the iPad:
 
