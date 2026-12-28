@@ -18,6 +18,7 @@
 #   A12Z_TZ         time zone                                      (Etc/UTC; the author uses Europe/Vienna)
 #   A12Z_LOCALES    locales to generate, first one is LANG         (en_US.UTF-8; the author adds de_AT.UTF-8)
 #   A12Z_XKBLAYOUT  console/X keyboard layout                      (us; the author uses at)
+#   A12Z_WLAN_MODULE  Wi-Fi/Bluetooth module, mulanb on iPad8,10       (mulana)
 #   SIZE            ext4 size while building                       (9G)
 #   SHRINK_TO       size the image is shrunk to before writing     (4G; empty = no shrink)
 #   CONFIGURE       1 = run configure.sh in the new root           (1)
@@ -150,7 +151,7 @@ KEYS
 		}
 		trap cleanup EXIT
 		chroot "$R" env A12Z_USER="$A12Z_USER" A12Z_DESKTOP="$A12Z_DESKTOP" A12Z_INPUTS=/tmp/a12z-rootfs/inputs \
-			A12Z_MODE=image /bin/bash /tmp/a12z-rootfs/configure.sh
+			A12Z_WLAN_MODULE="${A12Z_WLAN_MODULE:-mulana}" A12Z_MODE=image /bin/bash /tmp/a12z-rootfs/configure.sh
 		cleanup
 		trap - EXIT
 		rm -f "$R/etc/resolv.conf"
@@ -185,7 +186,7 @@ if [ -d "$A12Z_INPUTS" ]; then INPUT_MOUNT=(-v "$A12Z_INPUTS":/inputs:ro); fi
 "$DOCKER" run --rm --privileged \
 	-e SIZE="$SIZE" -e SHRINK_TO="$SHRINK_TO" -e CONFIGURE="$CONFIGURE" \
 	-e A12Z_USER="$A12Z_USER" -e A12Z_DESKTOP="$A12Z_DESKTOP" -e A12Z_HOSTNAME="$A12Z_HOSTNAME" -e A12Z_TZ="$A12Z_TZ" \
-	-e A12Z_LOCALES="$A12Z_LOCALES" -e A12Z_XKBLAYOUT="$A12Z_XKBLAYOUT" \
+	-e A12Z_WLAN_MODULE="${A12Z_WLAN_MODULE:-mulana}" -e A12Z_LOCALES="$A12Z_LOCALES" -e A12Z_XKBLAYOUT="$A12Z_XKBLAYOUT" \
 	${INPUT_MOUNT[@]+"${INPUT_MOUNT[@]}"} -v "$PWD":/work -w /work debian:trixie ./build-rootfs.sh container
 ls -ls out/
 if command -v shasum >/dev/null; then

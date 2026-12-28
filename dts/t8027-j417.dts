@@ -62,9 +62,26 @@
 #define A12Z_SMC_POWEROFF
 #endif
 
+/*
+ * A12Z_J418 (-DA12Z_J418): the Wi-Fi + Cellular model iPad8,10 (A2068/A2230/A2231), J418AP. The ADTs
+ * of 24B156 differ from J417 only in the board name, the modem behind PCIe port 1 (left alone
+ * here) and the Wi-Fi/Bluetooth module, mulanb instead of mulana. m1n1 picks the device tree by the ADT's
+ * target-type, so both names are listed: the set works with the J417 and with the J418 ADT.
+ */
+#ifdef A12Z_J418
+#define A12Z_WLAN_MODULE "apple,mulanb"
+#else
+#define A12Z_WLAN_MODULE "apple,mulana"
+#endif
+
 / {
+#ifdef A12Z_J418
+	compatible = "apple,j418", "apple,j417", "apple,t8027", "apple,arm-platform";
+	model = "Apple iPad Pro 11-inch (2nd generation, Wi-Fi + Cellular)";
+#else
 	compatible = "apple,j417", "apple,t8027", "apple,arm-platform";
 	model = "Apple iPad Pro 11-inch (2nd generation, Wi-Fi)";
+#endif
 	chassis-type = "tablet";
 	interrupt-parent = <&aic>;
 	#address-cells = <2>;
@@ -1072,14 +1089,14 @@
 					/* bcm4329-fmac: only then does brcmfmac take the DT MAC */
 					compatible = "pci14e4,4425", "brcm,bcm4329-fmac";
 					reg = <0x10000 0x0 0x0 0x0 0x0>;
-					brcm,board-type = "apple,mulana";
+					brcm,board-type = A12Z_WLAN_MODULE;
 					local-mac-address = [00 00 00 00 00 00];
 				};
 
 				bluetooth0: bluetooth@0,1 {
 					compatible = "pci14e4,5f69";
 					reg = <0x10100 0x0 0x0 0x0 0x0>;
-					brcm,board-type = "apple,mulana";
+					brcm,board-type = A12Z_WLAN_MODULE;
 					local-bd-address = [00 00 00 00 00 00];
 				};
 			};
