@@ -68,7 +68,7 @@
 #include <unistd.h>
 
 #define GIB (1024ULL * 1024 * 1024)
-#define MAXEXT 4096
+#define MAXEXT 65536
 #define PARAMS_MAX 96		/* bytes reserved for each target's parameter string */
 #define MAX_BACKUPS 4096	/* backup superblocks checked at most */
 
