@@ -46,7 +46,7 @@ the list (with a checksum) and sees the FAT volume through it.
 Nothing here writes to APFS. m1n1's storage access is read only, and it refuses a volume whose
 label is not `A12ZBOOT`.
 
-On the running iPad, as root (the three scripts are installed by `rootfs/configure.sh`; on an
+On the running iPad, as root (the scripts are installed by `rootfs/configure.sh`; on an
 older installation copy them from `rootfs/overlay/usr/local/sbin/` and `apt install dosfstools`):
 
 ```sh
@@ -63,6 +63,12 @@ Rules:
 - If you recreate `/a12z-boot.img`, run `a12z-boot-map`. It rewrites the map in place, and the stick
   keeps working. `a12z-kernel-install` checks the map on every call.
 - The block number depends on your device and installation.
+
+**Installations from before the map** have `/a12z-boot.img` but no `/a12z-boot.map`. Copy the new
+scripts, `a12z-boot-map` included, and run `a12z-boot-map` once; until then `a12z-kernel-install`
+refuses to work. A stick built with `A12Z_BOOT_LBA` keeps working as long as `/a12z-boot.img` does not
+move. `a12z-kernel-install` no longer checks that for it, so rebuild the first stage with
+`A12Z_BOOT_MAP` (8.2 and 8.3) when you can.
 
 ## 8.2 Build the two stages
 
@@ -158,10 +164,10 @@ The computer flow sends 2048-byte transfers through the passthrough as well (abo
 
 ## 8.5 If it does not boot
 
-- **m1n1 shows "Chainload failed" and the iPad restarts into iPadOS after 15 s:** no `A12ZBOOT`
-  volume at the block the first stage was built with, or no `.bin` on it. Boot from the computer
-  (chapter 7), check `/boot`, compare `a12z-boot-lba` with `/etc/a12z-boot.lba`, rebuild 8.2 and
-  8.3 if the number changed.
+- **m1n1 shows "Chainload failed" and the iPad restarts into iPadOS after 15 s:** no valid
+  map at the block the first stage was built with, no `A12ZBOOT` volume behind it, or no `.bin` on
+  it. Boot from the computer (chapter 7), check `/boot` and run `a12z-boot-map`. It rewrites the map
+  and prints its block; rebuild 8.2 and 8.3 if that is not the number the stick was built with.
 - **A new kernel does not come up:** hold volume down at boot and pick the previous set (untested,
   see above), or boot from the computer and remove the newest file from `/boot`. The first stage
   cannot write, so it cannot count failed boots and fall back by itself.

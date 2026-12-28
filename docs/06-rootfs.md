@@ -139,7 +139,7 @@ All from the device snapshot unless noted. Only comments were touched where they
 | `usr/local/bin/a12z-gpu-thermal.py` + `.service` | limits the GPU's top performance states by die temperature (the firmware's own thermal limits are pinned by the driver) |
 | `usr/local/bin/a12z-input-boost.py` + `.service` | raises the CPU clock floor during input when frames arrive late |
 | `usr/local/sbin/a12z-udc-guard` + `.service` | keeps the USB gadget off the bus unless a USB host is attached (stopped 15-s stutters). The kernel has had a fix since; the service is still enabled on the device |
-| `usr/local/sbin/a12z-boot-setup`, `a12z-boot-lba`, `a12z-kernel-install` | boot volume for booting without a computer ([08-stick.md](08-stick.md)): create and mount `/boot`, print its block on the NVMe, install a kernel set. Not run by `configure.sh`; written on 2026-12-14, after the snapshot. They need `dosfstools` (in `packages.txt`) |
+| `usr/local/sbin/a12z-boot-setup`, `a12z-boot-map`, `a12z-boot-lba`, `a12z-kernel-install` | boot volume for booting without a computer ([08-stick.md](08-stick.md)): create and mount `/boot`, write the map of its blocks on the NVMe, print the block of a volume in one piece (older form), install a kernel set. Not run by `configure.sh`; written on 2026-12-14, after the snapshot. They need `dosfstools` (in `packages.txt`) |
 | `usr/local/sbin/a12z-usb-role` | manual switch of the USB-C data role (`host|device|auto|status`); not a service |
 | `etc/udev/rules.d/61-a12z-accel.rules` | accelerometer mount matrix (screen rotation) |
 | `etc/udev/rules.d/62-a12z-als.rules` | ambient light sensor scale 0.5 (rough calibration without a lux meter) |

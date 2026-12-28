@@ -1,4 +1,5 @@
-import importlib.machinery, importlib.util, pathlib, random, subprocess, sys, tempfile, unittest, os
+import contextlib, importlib.machinery, importlib.util, io, pathlib, random, subprocess, sys, tempfile, unittest, os
+from unittest import mock
 P = str(pathlib.Path(__file__).resolve().parents[1] / "rootfs/overlay/usr/local/sbin/a12z-boot-map")
 l = importlib.machinery.SourceFileLoader("bm", P); sys.dont_write_bytecode = True
 bm = importlib.util.module_from_spec(importlib.util.spec_from_loader("bm", l)); l.exec_module(bm)
@@ -22,6 +23,24 @@ class T(unittest.TestCase):
         with self.assertRaises(ValueError): bm.physical([(0, 100, 5)], [(0, 804, 80000)])
         with self.assertRaises(ValueError): bm.physical([(0, 0, 1)], [(0, 8, 80001)])
         with self.assertRaises(ValueError): bm.encode([(i * 9, 1) for i in range(341)])
+
+    def test_installation_without_map(self):
+        """An installation from before the map: a clear message, then one run puts it right"""
+        def run(*cmd):
+            if cmd[0] == "dmsetup": return "0 80000 linear 259:0 80000\n"
+            if cmd[-1].endswith(".map"): return "   0:        0..       0:        500..       500:      1:             last,eof\n"
+            return FF
+        def go(*args):
+            err = io.StringIO()
+            with mock.patch.object(sys, "argv", ["a12z-boot-map", *args]), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err): bm.main()
+            return err.getvalue()
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(bm, IMG=d + "/b.img", MAP=d + "/b.map", LBA=d + "/lba", run=run), mock.patch.object(os, "geteuid", lambda: 0):
+            pathlib.Path(d, "lba").write_text("10100\n")
+            with self.assertRaisesRegex(SystemExit, "is missing: run a12z-boot-map once"): go("--check")
+            self.assertIn("A12Z_BOOT_LBA works until", go())
+            self.assertEqual(pathlib.Path(d, "lba").read_text(), "10500\n"); self.assertEqual(go("--check"), ""); self.assertEqual(go(), "")
+            pathlib.Path(d, "b.map").write_bytes(bytes(4096))
+            with self.assertRaisesRegex(SystemExit, "moved"): go("--check")
 
     @unittest.skipUnless(os.environ.get("CHAINLOAD_TEST"), "needs the host build of m1n1's chainload.rs")
     def test_m1n1_reads_it(self):

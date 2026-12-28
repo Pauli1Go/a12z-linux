@@ -250,8 +250,8 @@ Steps:
    boot arguments and packs again until the size is not a multiple of 64. This is the author's
    workaround and is kept as is.
 5. Writes `stage2.bin` (`m1n1.bin` + the same payload as in step 3) for the boot volume on the
-   iPad. With `A12Z_BOOT_LBA=<block>` it also writes `kernelcache-stage1.img4`: a m1n1 with the
-   line `chainload=a12z:<block>;*`, wrapped by `lzss-literal.py` in an LZSS container that holds
+   iPad. With `A12Z_BOOT_MAP=<block>` it also writes `kernelcache-stage1.img4`: a m1n1 with the
+   line `chainload=a12zmap:<block>;*`, wrapped by `lzss-literal.py` in an LZSS container that holds
    literals only (iBoot unpacks it as usual, and xz shrinks it to 266 KB for the board's flash;
    real LZSS output would stay at 340 KB). The same multiple-of-64 rule applies; here a blank
    line behind the variable changes the size (that retry was not exercised). See

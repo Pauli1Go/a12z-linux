@@ -13,7 +13,7 @@
 # For the boot from the NVMe (docs/08-stick.md) it also writes:
 #   stage2.bin               m1n1.bin + the same payload: the file that goes on the
 #                            iPad's boot volume (a12z-kernel-install)
-#   kernelcache-stage1.img4  only with A12Z_BOOT_LBA: a small m1n1 that loads the
+#   kernelcache-stage1.img4  only with A12Z_BOOT_MAP: a small m1n1 that loads the
 #                            newest stage 2 from that boot volume. Its payload is
 #                            an LZSS container with literals only (lzss-literal.py),
 #                            which iBoot unpacks as usual and xz packs well for
@@ -31,8 +31,8 @@
 #                   only until out/boot/common/devicetree.img4 exists
 #   A12Z_BOOT_MAP   4 KiB block of the boot volume's map on the iPad's NVMe, as
 #                   printed by a12z-boot-setup there; device-bound
-#   A12Z_BOOT_LBA   older form without a map: 4 KiB block of the boot volume on the iPad's NVMe, as printed by
-#                   a12z-boot-setup there (/etc/a12z-boot.lba); device-bound
+#   A12Z_BOOT_LBA   older form without a map: 4 KiB block of the boot volume itself, if
+#                   it is in one piece, as printed by a12z-boot-lba there; device-bound
 #   BOOTARGS        replaces the default kernel command line below
 #   SPEAKERS=1      append snd_soc_j417.unsafe_speakers=1 (default: off, see
 #                   docs/04-building.md: the driver has no speaker protection)

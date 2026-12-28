@@ -48,10 +48,11 @@ Legend:
 | Ticket fetch (`idevicerestore -t`), optional hold step only | tested once (RUN495) | needs Apple to sign 24B156; idevicerestore build dependencies not recorded |
 | Boot set assembly (copying iBSS/DT/trustcache into a set) | tested | `scripts/build/pack.sh` takes the fetched iBSS and DeviceTree by itself; that set was booted |
 | First-stage m1n1 loading stage 2 from the boot volume (`chainload=a12z:<block>;*`) | tested | 2026-12-14, every boot since; with a real LZSS kernelcache and with the literal-only container |
+| Block map for a boot volume in several pieces (m1n1 patch `0104`, `a12z-boot-map`, `chainload=a12zmap:<block>;*`) | tested once | by the contributor on an iPad8,10 with 32 pieces, 2026-12-22; not run on the author's iPad8,9 |
 | m1n1 patch `0102` in a clean `deps.sh` + `build-m1n1.sh` build | cleaned, not run | the author's tree carries the same two changed files; the patch file is the diff of the fork commit |
 | m1n1 patch `0103` (gfx-asc/sio on without iBoot segment ranges) | tested | applied to a fresh base checkout, `kboot.c` identical to the booted one; booted with and without the hold step |
 | `pack.sh`: `stage2.bin`, `kernelcache-stage1.img4`, `lzss-literal.py` | cleaned, not run | the tested files were made with the same commands by hand; the multiple-of-64 retry for stage 1 was never needed |
-| Boot volume scripts (`a12z-boot-setup`, `a12z-boot-lba`, `a12z-kernel-install`) | tested | on the author's device; the file was created before the script existed, so the script's create branch ran only up to "exists" |
+| Boot volume scripts (`a12z-boot-setup`, `a12z-boot-lba`, `a12z-kernel-install`) | tested | before the block map, on the author's device; the file was created before the script existed, so the script's create branch ran only up to "exists" |
 | m1n1 boot menu (volume down), fallback on an empty boot volume, watchdog after a hang | derived, not run | |
 | Stick firmware with AutoDFU (`USBLITER8_STICK_PD=1`) | tested | 6 of 6 boots on the rig with 192-byte DFU transfers (109 to 113 s from board start to ssh); with the 2048-byte default 4 boots, 73 s, uploads 26.8 s; without GPU/SIO images (kernel loads that firmware, stage 2 with the RUN542 kernel) 3 of 3 boots, 65 s, uploads 20.7 s; a failed exploit is retried as before |
 | Stick firmware without AutoDFU | tested twice | DFU was entered by the rig's AutoDFU firmware, not by buttons; second time (2026-12-15) without GPU/SIO images, 53 s to ssh |

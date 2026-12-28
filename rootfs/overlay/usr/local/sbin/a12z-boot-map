@@ -91,13 +91,16 @@ def main():
     dm = dm_pieces(run("dmsetup", "table", DM))
     os.sync()
     want = encode(locate(IMG, dm))
+    known = os.path.exists(MAP)
     if "--check" in sys.argv:
+        if not known:
+            sys.exit(MAP + " is missing: run a12z-boot-map once (docs/08-stick.md, 8.1)")
         with open(MAP, "rb") as f, open(LBA) as l:
             here = locate(MAP, dm)
             if f.read() != want or [int(l.read()), 1] != list(here[0]):
                 sys.exit("/a12z-boot.img or its map moved: run a12z-boot-map")
         return
-    with open(MAP, "r+b" if os.path.exists(MAP) else "w+b") as f:
+    with open(MAP, "r+b" if known else "w+b") as f:
         f.write(want)
         f.flush()
         os.fsync(f.fileno())
@@ -107,7 +110,10 @@ def main():
     old = open(LBA).read().strip() if os.path.exists(LBA) else ""
     with open(LBA, "w") as f:
         f.write("%d\n" % here[0][0])
-    if old and old != str(here[0][0]):
+    if old and not known:
+        print("a stick built with A12Z_BOOT_LBA works until %s moves; rebuild its first stage "
+              "with A12Z_BOOT_MAP to use the map" % IMG, file=sys.stderr)
+    elif old and old != str(here[0][0]):
         print("the map is at a new block: rebuild the stick's first stage", file=sys.stderr)
     print(here[0][0])
 
@@ -115,5 +121,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, subprocess.CalledProcessError) as e:
+    except (ValueError, OSError, subprocess.CalledProcessError) as e:
         sys.exit("a12z-boot-map: %s" % e)
