@@ -49,7 +49,7 @@ awk -v store="$STORE" '
 		exit bad
 	}' next_off=0 "$RAW"
 mapped=$(awk '$1 == "ext" { s = $2 + $3 } END { printf "%.0f", s }' "$RAW")
-size=$(stat -f %z "$EXT4" 2>/dev/null || stat -c %s "$EXT4")
+size=$(stat -c %s "$EXT4" 2>/dev/null || stat -f %z "$EXT4")	# GNU first: its -f prints file system status
 [ "$size" -le "$mapped" ] || die "the ext4 image ($size B) is larger than the mapped file ($mapped B)"
 
 {
