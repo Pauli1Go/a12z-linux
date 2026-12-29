@@ -32,13 +32,13 @@ Scripts: [`scripts/boot/autodfu/`](../scripts/boot/autodfu/) (`a12z-reboot.sh`, 
 | USB-C cable | breakout <-> iPad, an ordinary USB-C cable; the length does not matter. What matters is the **orientation**: AutoDFU works in one of the two only. If no iPad is found, turn the plug at the breakout by 180 degrees. About 900 pF total on CC "iPad + cable + breadboard". |
 | Rp on CC1 | **12 kOhm from 3.3 V to CC1** (advertises Type-C 1.5 A before PD). |
 | CC2 | **56 kOhm from unswitched 5 V to CC2**, nothing else. CC1 and CC2 must never be connected. |
-| PD receive comparator | **LM393**, powered from **5 V** (pin 8; pin 4 = GND; 2 x 47 nF in parallel across them). CC1 to pin 2 (-), VREF to pin 3 (+), output pin 1 to GPIO6 with a **10 kOhm pull-up to 3.3 V** (not to 5 V, GPIO6 sits on this node). |
+| PD receive comparator | **LM393**, powered from **5 V** (pin 8; pin 4 = GND; 2 x 47 nF in parallel across them, a single 100 nF does the same). CC1 to pin 2 (-), VREF to pin 3 (+), output pin 1 to GPIO6 with a **10 kOhm pull-up to 3.3 V** (not to 5 V, GPIO6 sits on this node). The second comparator (pins 5-7) is not used. |
 | VREF divider | 3.3 V -> **120 kOhm** -> LM393 pin 3 -> **12 kOhm** -> GND: 300 mV nominal, 304 mV measured. Works, do not change it. |
-| PD transmit switch | **2N7000**: gate directly on GPIO8 (no series resistor), drain to CC1, source to GND. GPIO8 high pulls CC low. An earlier version used a BC546 with a 10 kOhm base resistor; it switched off too slowly for the 300 kbit/s signal and no PD contract was reached with it. The wrapper README and source comment still show that old version. |
-| CC boost (TX edge assist) | Emitter follower: GPIO7 -> 10k -> BC546 base, base 12k to GND, collector 3.3 V, emitter -> **220 Ohm** -> CC (100-470 Ohm allowed), **no capacitor**. GPIO7 is high only while transmitting, high-impedance otherwise. |
+| PD transmit switch | **2N7000**: gate directly on GPIO8 (no series resistor) with **100 kOhm to GND**, drain to CC1, source to GND. GPIO8 high pulls CC low. An earlier version used a BC546 with a 10 kOhm base resistor; it switched off too slowly for the 300 kbit/s signal and no PD contract was reached with it. The wrapper README and source comment still show that old version. |
+| CC boost (TX edge assist) | Emitter follower: GPIO7 -> 10k -> BC546 base, base 12k to GND (10k works too), collector 3.3 V, emitter -> **220 Ohm** -> CC (100-470 Ohm allowed), **no capacitor**. GPIO7 is high only while transmitting, high-impedance otherwise. |
 | CC ADC | CC1 -> 100k -> GPIO26/ADC0 -> 100k -> GND (divider by 2). |
-| VBUS switch | High-side P-MOSFET **IRLIB9343**: source to 5 V, drain to USB-C VBUS, gate to 5 V through **120 kOhm**. A second **2N7000** pulls that gate low: GPIO10 -> 100 Ohm -> 2N7000 gate, drain to the IRLIB9343 gate, source to GND. GPIO10 high = VBUS on. |
-| VBUS capacitor | **10 uF** electrolytic at the breakout, VBUS to GND (mind the polarity: minus to GND). |
+| VBUS switch | High-side P-MOSFET **IRLIB9343**: source to 5 V, drain to USB-C VBUS, gate to 5 V through **120 kOhm**. A second **2N7000** pulls that gate low: GPIO10 -> 100 Ohm -> 2N7000 gate, drain to the IRLIB9343 gate, source to GND, and **120 kOhm from its gate to GND** so that VBUS stays off while GPIO10 is floating. GPIO10 high = VBUS on. |
+| VBUS capacitor | **10 uF** electrolytic at the breakout, on the switched VBUS (behind the IRLIB9343, not on the 5 V rail), to GND (mind the polarity: minus to GND). |
 | 5 V supply | The board's own 5 V pin, fed by the computer through the board's USB-C port. No separate supply. It feeds the VBUS switch, the LM393 and the CC2 pull-up. The author's notes rate the source at up to 3 A, the wiring of the rig at less. |
 | D+/D- | A cut USB-A cable: the plug sits in the Waveshare USB-A port, its green (D+) and white (D-) wires are soldered to the D+ and D- pads of the breakout, its ground to GND. No series resistors. The **red 5 V wire is not connected** (treat it as live and insulate its end); the iPad gets 5 V only through the VBUS switch. |
 
@@ -61,7 +61,7 @@ Scripts: [`scripts/boot/autodfu/`](../scripts/boot/autodfu/) (`a12z-reboot.sh`, 
 3.3V -- 12k -- CC1 (active AutoDFU orientation)
                 |
                 +--> LM393 pin 2 (-)
-                +--> 2N7000 drain   (gate = GPIO8, source = GND)
+                +--> 2N7000 drain   (gate = GPIO8 and 100k to GND, source = GND)
                 +--220R-- BC546 emitter
                 +--100k-- GPIO26 --100k-- GND
 
@@ -96,9 +96,16 @@ VBUS switch:
      |
      +------------- IRLIB9343 gate
      |
-     +------------- 2N7000 drain    (source = GND, gate = GPIO10 through 100R)
+     +------------- 2N7000 drain    (source = GND)
 
-IRLIB9343 drain --- USB-C VBUS
+GPIO10 --100R--+-- 2N7000 gate
+               |
+              120k
+               |
+              GND
+
+IRLIB9343 drain --+-- USB-C VBUS
+                  +--10uF-- GND
 ```
 
 Pinouts, flat side of the TO-92 case towards you, leads down, left to right: 2N7000 = S G D,
