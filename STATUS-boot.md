@@ -25,7 +25,7 @@ Legend:
 | Plain board, no extra circuitry, USB-A to USB-C cable to the iPad | derived, not run | the author always had the PD/CC/VBUS circuit and a USB-C breakout in between |
 | iPad power from the board's USB-A port | unknown | VBUS source/current of the board's USB-A port not documented; the author's iPad got 5 V through a GPIO10-switched MOSFET |
 | GPIO7/8/10 rig glue on a plain board | derived, not run | always compiled in (`USBLITER8_WRAPPER_VBUS=1` hard-coded); should be harmless with nothing connected |
-| AutoDFU rig hardware (appendix) | tested | circuit and part values documented in the appendix (2026-12-29); still open: breakout product, cable type and length, value of the VBUS capacitor |
+| AutoDFU rig hardware (appendix) | tested | circuit and part values documented in the appendix (2026-12-29) |
 | Building the passthrough firmware (`usbliter8-t8027`) | tested | cmake command line recorded; byte-identical reproduction of `4413db1b...` not verified (SDK commit at `~/pico-sdk` on the build machine not verified to be 2.2.0) |
 | Flashing it (BOOTSEL button / `picotool load -v -x`) | manual / tested | |
 | Building the AutoDFU wrapper (appendix) | cleaned, not run | the scripts flash a historical image `c404ec91...` that no current build reproduces; today's source never used for a boot |
@@ -88,9 +88,7 @@ Legend:
    like the originals.
 6. Run `scripts/fetch-firmware.sh` on a clean machine to confirm the `ipsw` directory naming and the hashes.
 7. Which Homebrew packages does the idevicerestore source build need?
-8. Rig hardware, remaining gaps: breakout product, type and length of the cable to the iPad, value of the
-   electrolytic capacitor at the breakout.
-9. Can the AutoDFU wrapper be rebuilt from the current source and still boot (the historical image
+8. Can the AutoDFU wrapper be rebuilt from the current source and still boot (the historical image
    `c404ec91...` is not reproducible)?
 
 ## Author's note on the manual DFU flow (2026-12-12)
