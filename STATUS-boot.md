@@ -25,7 +25,7 @@ Legend:
 | Plain board, no extra circuitry, USB-A to USB-C cable to the iPad | derived, not run | the author always had the PD/CC/VBUS circuit and a USB-C breakout in between |
 | iPad power from the board's USB-A port | unknown | VBUS source/current of the board's USB-A port not documented; the author's iPad got 5 V through a GPIO10-switched MOSFET |
 | GPIO7/8/10 rig glue on a plain board | derived, not run | always compiled in (`USBLITER8_WRAPPER_VBUS=1` hard-coded); should be harmless with nothing connected |
-| AutoDFU rig hardware (appendix) | tested, partly undocumented | VBUS MOSFET topology/part, 5 V source, LM393 reference network and pull-up, breakout product, cable, how D+/D- reach the USB-A port: not documented; PD_TX transistor documented inconsistently (BC546 vs 2N7000) |
+| AutoDFU rig hardware (appendix) | tested | circuit and part values documented in the appendix (2026-12-29); still open: breakout product, cable type and length, value of the VBUS capacitor |
 | Building the passthrough firmware (`usbliter8-t8027`) | tested | cmake command line recorded; byte-identical reproduction of `4413db1b...` not verified (SDK commit at `~/pico-sdk` on the build machine not verified to be 2.2.0) |
 | Flashing it (BOOTSEL button / `picotool load -v -x`) | manual / tested | |
 | Building the AutoDFU wrapper (appendix) | cleaned, not run | the scripts flash a historical image `c404ec91...` that no current build reproduces; today's source never used for a boot |
@@ -66,8 +66,8 @@ Legend:
   recorded commands extracted the kext (SHA-256 `cf796e75...`, the hash `usb3-sram.py` checks) from the
   24B156 kernelcache (`kernelcache.release.ipad8b`, Darwin 27.2.0). Chosen: 24B156, because the recorded
   extraction and the hash point there. The text in `usb3-sram.py` was corrected.
-- **PD_TX transistor**: BC546 + 10k (README, source comment) vs 2N7000 without base resistor (HANDOFF).
-  Both documented; HANDOFF is the later state.
+- **PD_TX transistor**: BC546 + 10k (wrapper README, source comment) vs 2N7000 without base resistor
+  (HANDOFF). Settled: the rig uses the 2N7000; the BC546 is now the emitter follower for the CC boost.
 - **ARM toolchain**: 15.2.Rel1 (author's builds) vs 15.3.rel1 (wrapper README's cask example). Documented
   15.2.Rel1 as used.
 - **picotool**: 2.3.0 (project notes) vs 2.2.0 (seen on the author's second Mac).
@@ -88,8 +88,8 @@ Legend:
    like the originals.
 6. Run `scripts/fetch-firmware.sh` on a clean machine to confirm the `ipsw` directory naming and the hashes.
 7. Which Homebrew packages does the idevicerestore source build need?
-8. Rig hardware gaps: VBUS MOSFET part/topology, 5 V source, LM393 reference network and output pull-up,
-   breakout product, cable, D+/D- connection to the USB-A port, and BC546 vs 2N7000 for PD_TX.
+8. Rig hardware, remaining gaps: breakout product, type and length of the cable to the iPad, value of the
+   electrolytic capacitor at the breakout.
 9. Can the AutoDFU wrapper be rebuilt from the current source and still boot (the historical image
    `c404ec91...` is not reproducible)?
 
